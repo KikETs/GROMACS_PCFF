@@ -3792,7 +3792,9 @@ ExactRespaOpenMpParityResult runExactRespaForceOnlyParitySimulation(SimulationRu
     // does not claim support for changing diagnostics across arbitrary mdruns.
     result.totalForceDumpPath = fileManager->getTemporaryFilePath(outputStem + "-total-force.tsv");
     result.perLevelForceDumpPath = fileManager->getTemporaryFilePath(outputStem + "-per-level-force.tsv");
-    result.traceDirectoryPath = fileManager->getTemporaryFilePath(outputStem + "-trace-copy");
+    const auto archivedTraceAnchor = fileManager->getTemporaryFilePath(outputStem + "-trace-copy.tmp");
+    result.traceDirectoryPath = archivedTraceAnchor.parent_path()
+                                / (archivedTraceAnchor.filename().string() + "-dir");
     std::filesystem::copy_file(totalForceDumpPath, result.totalForceDumpPath,
                               std::filesystem::copy_options::overwrite_existing);
     std::filesystem::copy_file(perLevelForceDumpPath, result.perLevelForceDumpPath,
