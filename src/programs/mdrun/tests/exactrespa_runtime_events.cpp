@@ -17,6 +17,8 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include "gromacs/hardware/device_management.h"
+#include "gromacs/hardware/hw_info.h"
 
 #include "gromacs/mdrun/exactrespasteppertesting.h"
 #include "gromacs/mdtypes/exactrespaparameters.h"
@@ -363,6 +365,9 @@ class ExactRespaRuntimeEventOrderTest :
     public MdrunTestFixture,
     public ::testing::WithParamInterface<ExactRespaRuntimeEventParams>
 {
+public:
+    void checkBackend(bool useGpu);
+
 };
 
 TEST(ExactRespaPostTrotterReplayTest, DefaultReplayRequestsNextVirial)
@@ -380,8 +385,13 @@ TEST(ExactRespaPostTrotterReplayTest, ExplicitReplayRequestsVirialOnlyForFinalHa
     EXPECT_FALSE(exactRespaPostTrotterReplayNeedsNextVirialForTesting("0"));
 }
 
-TEST_P(ExactRespaRuntimeEventOrderTest, MatchesLAMMPSReferenceEventOrder)
+void ExactRespaRuntimeEventOrderTest::checkBackend(bool useGpu)
 {
+    if (useGpu && getCompatibleDevices(s_hwinfo->deviceInfoList).empty())
+    {
+        GTEST_SKIP() << "No compatible GPU";
+    }
+
     const auto [systemIdRaw, level2Factor, level3Factor, outerCycles] = GetParam();
     const std::string systemId(systemIdRaw);
 
@@ -397,7 +407,15 @@ TEST_P(ExactRespaRuntimeEventOrderTest, MatchesLAMMPSReferenceEventOrder)
 
     CommandLine mdrunCaller;
     mdrunCaller.append("mdrun");
-    mdrunCaller.append("-reprod");
+    if (useGpu)
+    {
+        mdrunCaller.addOption("-nb", "gpu");
+        mdrunCaller.addOption("-pme", "gpu");
+        mdrunCaller.addOption("-bonded", "gpu");
+        mdrunCaller.addOption("-update", "cpu");
+        mdrunCaller.append("-notunepme");
+    }
+    else { mdrunCaller.append("-reprod"); }
     mdrunCaller.addOption("-dlb", "no");
     mdrunCaller.addOption("-pin", "off");
     ASSERT_EQ(0, runner_.callMdrun(mdrunCaller)) << "mdrun failed for exact runtime event trace " << systemId;
@@ -409,6 +427,17 @@ TEST_P(ExactRespaRuntimeEventOrderTest, MatchesLAMMPSReferenceEventOrder)
             systemId, level2Factor, level3Factor, outerCycles, sink.events, referenceEvents);
     EXPECT_EQ(describeEvents(sink.events), describeEvents(referenceEvents));
 }
+
+TEST_P(ExactRespaRuntimeEventOrderTest, MatchesLAMMPSReferenceEventOrder)
+{
+    checkBackend(false);
+}
+#if GMX_GPU_CUDA
+TEST_P(ExactRespaRuntimeEventOrderTest, MatchesLAMMPSReferenceEventOrderOnGpu)
+{
+    checkBackend(true);
+}
+#endif
 
 std::string exactRespaRuntimeEventCaseName(
         const testing::TestParamInfo<ExactRespaRuntimeEventParams>& info)

@@ -1058,10 +1058,17 @@ class PcffShortMdParityTest :
     public MdrunTestFixture,
     public ::testing::WithParamInterface<std::tuple<const char*, const char*>>
 {
+public:
+    void checkBackend(bool useGpu);
+
 };
 
 class PcffSinglePointParityTest : public MdrunTestFixture, public ::testing::WithParamInterface<const char*>
 {
+public:
+    void checkForcesBackend(bool useGpu);
+    void checkBreakdownBackend(bool useGpu);
+
 };
 
 #if GMX_GPU_CUDA
@@ -1156,10 +1163,16 @@ private:
 
 class PcffRespaObservableDumpTest : public MdrunTestFixture, public ::testing::WithParamInterface<const char*>
 {
+public:
+    void checkBackend(bool useGpu);
+
 };
 
 class PcffRespaRestartParityTest : public MdrunTestFixture, public ::testing::WithParamInterface<const char*>
 {
+public:
+    void checkBackend(bool useGpu);
+
 };
 
 class PcffRespaOpenMPParityTest : public MdrunTestFixture, public ::testing::WithParamInterface<const char*>
@@ -1200,6 +1213,9 @@ class PcffRespaRestartAffinityParityTest :
     public MdrunTestFixture,
     public ::testing::WithParamInterface<ExactRespaAffinityParam>
 {
+public:
+    void checkBackend(bool useGpu);
+
 };
 
 class PcffRespaOpenMPAffinityParityTest :
@@ -1596,8 +1612,39 @@ std::map<std::string, double> subtractMaps(const std::map<std::string, double>& 
     return difference;
 }
 
-TEST_P(PcffShortMdParityTest, MatchesFrozenLammpsObservables)
+#if GMX_GPU_CUDA
+MessageStringCollector getGpuSinglePointSkipMessages();
+#endif
+
+// GPU validation uses the same input and tolerance contracts as the CPU cases.
+// Outside exact r-RESPA, PCFF 9-6 listed pairs require CPU bonded execution.
+CommandLine makePcffValidationGpuCaller(const char* pinMode, bool exact)
 {
+    CommandLine caller;
+    caller.addOption("-nb", "gpu");
+    caller.addOption("-pme", "gpu");
+    caller.addOption("-bonded", exact ? "gpu" : "cpu");
+    caller.addOption("-update", "cpu");
+    caller.addOption("-pin", pinMode);
+    caller.append("-notunepme");
+    return caller;
+}
+
+void PcffShortMdParityTest::checkBackend(bool useGpu)
+{
+    if (useGpu)
+    {
+#if GMX_GPU_CUDA
+        const auto reasons = getGpuSinglePointSkipMessages();
+        if (!reasons.isEmpty()) { GTEST_SKIP() << reasons.toString(); }
+#else
+        GTEST_SKIP() << "CUDA build required";
+#endif
+    }
+    // Preserve CPU test behavior; the GPU lane uses the admitted no-DD path.
+    std::unique_ptr<ScopedEnvironmentVariable> noDd;
+    if (useGpu) { noDd = std::make_unique<ScopedEnvironmentVariable>("GMX_DD_SINGLE_RANK", std::string("0")); }
+
     const auto [systemIdRaw, ensembleRaw] = GetParam();
     const std::string systemId(systemIdRaw);
     const std::string ensemble(ensembleRaw);
@@ -1609,7 +1656,7 @@ TEST_P(PcffShortMdParityTest, MatchesFrozenLammpsObservables)
     runner_.setMaxWarn(1);
 
     ASSERT_EQ(0, runner_.callGrompp()) << "grompp failed for " << systemId << " " << ensemble;
-    ASSERT_EQ(0, runner_.callMdrun()) << "mdrun failed for " << systemId << " " << ensemble;
+    ASSERT_EQ(0, runner_.callMdrun(useGpu ? makePcffValidationGpuCaller("off", false) : CommandLine())) << "mdrun failed for " << systemId << " " << ensemble;
 
     const std::vector<std::string> energyTerms = {
         interaction_function[InteractionFunction::PotentialEnergy].longname,
@@ -1683,8 +1730,29 @@ TEST_P(PcffShortMdParityTest, MatchesFrozenLammpsObservables)
     }
 }
 
-TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointBreakdown)
+TEST_P(PcffShortMdParityTest, MatchesFrozenLammpsObservables)
 {
+    checkBackend(false);
+}
+#if GMX_GPU_CUDA
+TEST_P(PcffShortMdParityTest, MatchesFrozenLammpsObservablesOnGpu)
+{
+    checkBackend(true);
+}
+#endif
+
+void PcffSinglePointParityTest::checkBreakdownBackend(bool useGpu)
+{
+    if (useGpu)
+    {
+#if GMX_GPU_CUDA
+        const auto reasons = getGpuSinglePointSkipMessages();
+        if (!reasons.isEmpty()) { GTEST_SKIP() << reasons.toString(); }
+#else
+        GTEST_SKIP() << "CUDA build required";
+#endif
+    }
+
     const std::string systemId(GetParam());
     const auto        fixtureRoot = m4ReferenceRoot(systemId);
 
@@ -1694,7 +1762,7 @@ TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointBreakdown)
     runner_.setMaxWarn(1);
 
     ASSERT_EQ(0, runner_.callGrompp()) << "grompp failed for " << systemId;
-    ASSERT_EQ(0, runner_.callMdrun()) << "mdrun failed for " << systemId;
+    ASSERT_EQ(0, runner_.callMdrun(useGpu ? makePcffValidationGpuCaller("off", false) : CommandLine())) << "mdrun failed for " << systemId;
 
     const std::vector<std::string> energyTerms = {
         "Class2 Bond",
@@ -1735,8 +1803,29 @@ TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointBreakdown)
     EXPECT_NEAR(totalKcal, referenceFields.at("pe"), totalTolerance) << systemId << " total";
 }
 
-TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointForces)
+TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointBreakdown)
 {
+    checkBreakdownBackend(false);
+}
+#if GMX_GPU_CUDA
+TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointBreakdownOnGpu)
+{
+    checkBreakdownBackend(true);
+}
+#endif
+
+void PcffSinglePointParityTest::checkForcesBackend(bool useGpu)
+{
+    if (useGpu)
+    {
+#if GMX_GPU_CUDA
+        const auto reasons = getGpuSinglePointSkipMessages();
+        if (!reasons.isEmpty()) { GTEST_SKIP() << reasons.toString(); }
+#else
+        GTEST_SKIP() << "CUDA build required";
+#endif
+    }
+
     const std::string systemId(GetParam());
     const auto        fixtureRoot = m4ReferenceRoot(systemId);
 
@@ -1746,7 +1835,7 @@ TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointForces)
     runner_.setMaxWarn(1);
 
     ASSERT_EQ(0, runner_.callGrompp()) << "grompp failed for " << systemId;
-    ASSERT_EQ(0, runner_.callMdrun()) << "mdrun failed for " << systemId;
+    ASSERT_EQ(0, runner_.callMdrun(useGpu ? makePcffValidationGpuCaller("off", false) : CommandLine())) << "mdrun failed for " << systemId;
 
     const auto referenceForces = loadReferenceForces(referenceResultPath("m4", systemId, "forces.json"));
 
@@ -1774,6 +1863,17 @@ TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointForces)
 
     EXPECT_LE(maxAbsDelta, componentTolerance) << systemId << " maximum force component delta";
 }
+
+TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointForces)
+{
+    checkForcesBackend(false);
+}
+#if GMX_GPU_CUDA
+TEST_P(PcffSinglePointParityTest, MatchesFrozenLammpsSinglePointForcesOnGpu)
+{
+    checkForcesBackend(true);
+}
+#endif
 
 CommandLine makeCpuSinglePointMdrunCaller()
 {
@@ -2944,8 +3044,21 @@ TEST_P(PcffRespaHybridAdmissionDeathTest, ExactRespaHybridGpuRequestsFailWithAud
 
 #endif
 
-TEST_P(PcffRespaObservableDumpTest, DumpsExactRespaNveObservables)
+void PcffRespaObservableDumpTest::checkBackend(bool useGpu)
 {
+    if (useGpu)
+    {
+#if GMX_GPU_CUDA
+        const auto reasons = getGpuSinglePointSkipMessages();
+        if (!reasons.isEmpty()) { GTEST_SKIP() << reasons.toString(); }
+#else
+        GTEST_SKIP() << "CUDA build required";
+#endif
+    }
+    // Preserve CPU test behavior; the GPU lane uses the admitted no-DD path.
+    std::unique_ptr<ScopedEnvironmentVariable> noDd;
+    if (useGpu) { noDd = std::make_unique<ScopedEnvironmentVariable>("GMX_DD_SINGLE_RANK", std::string("0")); }
+
     const std::string systemId(GetParam());
     const auto        fixtureRoot = repoRoot() / "tests" / "reference_results" / "m6_respa" / systemId;
 
@@ -2955,7 +3068,7 @@ TEST_P(PcffRespaObservableDumpTest, DumpsExactRespaNveObservables)
     runner_.setMaxWarn(1);
 
     ASSERT_EQ(0, runner_.callGrompp()) << "grompp failed for " << systemId << " single-time step reference";
-    ASSERT_EQ(0, runner_.callMdrun()) << "mdrun failed for " << systemId << " single-time step reference";
+    ASSERT_EQ(0, runner_.callMdrun(useGpu ? makePcffValidationGpuCaller("off", false) : CommandLine())) << "mdrun failed for " << systemId << " single-time step reference";
     const auto unsplitBreakdown = readStep0EnergyBreakdown(runner_.edrFileName_);
 
     runner_.topFileName_ = (fixtureRoot / "topol.top").string();
@@ -2964,7 +3077,7 @@ TEST_P(PcffRespaObservableDumpTest, DumpsExactRespaNveObservables)
     runner_.setMaxWarn(1);
 
     ASSERT_EQ(0, runner_.callGrompp()) << "grompp failed for " << systemId << " exact respa";
-    ASSERT_EQ(0, runner_.callMdrun()) << "mdrun failed for " << systemId << " exact respa";
+    ASSERT_EQ(0, runner_.callMdrun(useGpu ? makePcffValidationGpuCaller("off", true) : CommandLine())) << "mdrun failed for " << systemId << " exact respa";
 
     const std::vector<std::string> energyTerms = {
         interaction_function[InteractionFunction::PotentialEnergy].longname,
@@ -3054,8 +3167,32 @@ TEST_P(PcffRespaObservableDumpTest, DumpsExactRespaNveObservables)
     }
 }
 
-TEST_P(PcffRespaRestartParityTest, RestartFromCheckpointMatchesFullExactRun)
+TEST_P(PcffRespaObservableDumpTest, DumpsExactRespaNveObservables)
 {
+    checkBackend(false);
+}
+#if GMX_GPU_CUDA
+TEST_P(PcffRespaObservableDumpTest, DumpsExactRespaNveObservablesOnGpu)
+{
+    checkBackend(true);
+}
+#endif
+
+void PcffRespaRestartParityTest::checkBackend(bool useGpu)
+{
+    if (useGpu)
+    {
+#if GMX_GPU_CUDA
+        const auto reasons = getGpuSinglePointSkipMessages();
+        if (!reasons.isEmpty()) { GTEST_SKIP() << reasons.toString(); }
+#else
+        GTEST_SKIP() << "CUDA build required";
+#endif
+    }
+    // Preserve CPU test behavior; the GPU lane uses the admitted no-DD path.
+    std::unique_ptr<ScopedEnvironmentVariable> noDd;
+    if (useGpu) { noDd = std::make_unique<ScopedEnvironmentVariable>("GMX_DD_SINGLE_RANK", std::string("0")); }
+
     const std::string systemId(GetParam());
     const auto        fixtureRoot = repoRoot() / "tests" / "reference_results" / "m6_respa" / systemId;
     const int         halfOuterSteps = std::max(1, respaOuterSteps() / 2);
@@ -3075,7 +3212,7 @@ TEST_P(PcffRespaRestartParityTest, RestartFromCheckpointMatchesFullExactRun)
     const std::string fullEdrFileName = runner_.edrFileName_;
     const std::string fullTrrFileName = runner_.fullPrecisionTrajectoryFileName_;
 
-    CommandLine fullRunCaller = makeExactRespaRestartCaller("off");
+    CommandLine fullRunCaller = (useGpu ? makePcffValidationGpuCaller("off", true) : makeExactRespaRestartCaller("off"));
     ASSERT_EQ(0, runner_.callMdrun(fullRunCaller)) << "full exact run failed for " << systemId;
 
     assignRunnerOutputs(&runner_, &fileManager_, systemId + "-exact-split");
@@ -3083,17 +3220,28 @@ TEST_P(PcffRespaRestartParityTest, RestartFromCheckpointMatchesFullExactRun)
     const std::string splitTrrFileName = runner_.fullPrecisionTrajectoryFileName_;
     const std::string splitCheckpointFileName = runner_.cptOutputFileName_;
 
-    CommandLine firstPartCaller = makeExactRespaRestartCaller("off");
+    CommandLine firstPartCaller = (useGpu ? makePcffValidationGpuCaller("off", true) : makeExactRespaRestartCaller("off"));
     firstPartCaller.addOption("-nsteps", halfSteps);
     ASSERT_EQ(0, runner_.callMdrun(firstPartCaller)) << "first exact restart segment failed for " << systemId;
     ASSERT_TRUE(std::filesystem::exists(splitCheckpointFileName)) << "missing checkpoint after first segment";
 
-    CommandLine secondPartCaller = makeExactRespaRestartCaller("off");
+    CommandLine secondPartCaller = (useGpu ? makePcffValidationGpuCaller("off", true) : makeExactRespaRestartCaller("off"));
     secondPartCaller.addOption("-cpi", splitCheckpointFileName);
     ASSERT_EQ(0, runner_.callMdrun(secondPartCaller)) << "restart segment failed for " << systemId;
     expectExactRespaRestartParityOutputs(
             systemId, fullEdrFileName, splitEdrFileName, fullTrrFileName, splitTrrFileName);
 }
+
+TEST_P(PcffRespaRestartParityTest, RestartFromCheckpointMatchesFullExactRun)
+{
+    checkBackend(false);
+}
+#if GMX_GPU_CUDA
+TEST_P(PcffRespaRestartParityTest, RestartFromCheckpointMatchesFullExactRunOnGpu)
+{
+    checkBackend(true);
+}
+#endif
 
 std::string readWholeFileForExactRespaOpenMpParity(const std::string& path)
 {
@@ -3605,9 +3753,9 @@ ExactRespaOpenMpParityResult runExactRespaForceOnlyParitySimulation(SimulationRu
                                                                     const std::string& systemId)
 {
     assignRunnerOutputs(runner, fileManager, outputStem);
-    const auto totalForceDumpPath    = fileManager->getTemporaryFilePath(outputStem + "-total-force.tsv");
-    const auto perLevelForceDumpPath = fileManager->getTemporaryFilePath(outputStem + "-per-level-force.tsv");
-    const auto traceDirectoryAnchor  = fileManager->getTemporaryFilePath(outputStem + "-trace-anchor.tmp");
+    const auto totalForceDumpPath    = fileManager->getTemporaryFilePath("force-only-shared-total-force.tsv");
+    const auto perLevelForceDumpPath = fileManager->getTemporaryFilePath("force-only-shared-per-level-force.tsv");
+    const auto traceDirectoryAnchor  = fileManager->getTemporaryFilePath("force-only-shared-trace-anchor.tmp");
     const auto traceDirectory        = traceDirectoryAnchor.parent_path()
                                 / (traceDirectoryAnchor.filename().string() + "-dir");
     std::filesystem::remove(totalForceDumpPath);
@@ -3638,9 +3786,20 @@ ExactRespaOpenMpParityResult runExactRespaForceOnlyParitySimulation(SimulationRu
     result.structural          = readLastStructuralMetrics(systemId, runner->fullPrecisionTrajectoryFileName_);
     result.finalSnapshot       = readFinalTrajectorySnapshot(runner->fullPrecisionTrajectoryFileName_);
     result.logContents         = readWholeFileForExactRespaOpenMpParity(runner->logFileName_);
-    result.traceDirectoryPath  = traceDirectory;
-    result.totalForceDumpPath  = totalForceDumpPath;
-    result.perLevelForceDumpPath = perLevelForceDumpPath;
+    // The diagnostic implementation caches environment paths on first use.
+    // Keep those paths stable for the oracle/candidate runs in this test, and
+    // archive each run before the next one clears the shared output. This
+    // does not claim support for changing diagnostics across arbitrary mdruns.
+    result.totalForceDumpPath = fileManager->getTemporaryFilePath(outputStem + "-total-force.tsv");
+    result.perLevelForceDumpPath = fileManager->getTemporaryFilePath(outputStem + "-per-level-force.tsv");
+    result.traceDirectoryPath = fileManager->getTemporaryFilePath(outputStem + "-trace-copy");
+    std::filesystem::copy_file(totalForceDumpPath, result.totalForceDumpPath,
+                              std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::copy_file(perLevelForceDumpPath, result.perLevelForceDumpPath,
+                              std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::remove_all(result.traceDirectoryPath);
+    std::filesystem::copy(traceDirectory, result.traceDirectoryPath,
+                          std::filesystem::copy_options::recursive);
     result.useHybridComparableTraceSet = true;
     return result;
 }
@@ -4841,8 +5000,29 @@ TEST_P(PcffRespaHybridUpdateGpuRestartParityTest, RestartFromCheckpointMatchesFu
 }
 #endif
 
-TEST_P(PcffRespaRestartAffinityParityTest, RestartFromCheckpointMatchesFullExactRunWithAffinity)
+void PcffRespaRestartAffinityParityTest::checkBackend(bool useGpu)
 {
+    if (useGpu)
+    {
+#if GMX_GPU_CUDA
+        const auto reasons = getGpuSinglePointSkipMessages();
+        if (!reasons.isEmpty()) { GTEST_SKIP() << reasons.toString(); }
+#else
+        GTEST_SKIP() << "CUDA build required";
+#endif
+    }
+    // Preserve CPU test behavior; the GPU lane uses the admitted no-DD path.
+    std::unique_ptr<ScopedEnvironmentVariable> noDd;
+    if (useGpu) { noDd = std::make_unique<ScopedEnvironmentVariable>("GMX_DD_SINGLE_RANK", std::string("0")); }
+
+    // This case verifies the requested shape, including an explicit 12-thread
+    // probe. The production GPU heuristic otherwise caps explicit requests at 8.
+    std::unique_ptr<ScopedEnvironmentVariable> preserveExplicitGpuThreads;
+    if (useGpu)
+    {
+        preserveExplicitGpuThreads = std::make_unique<ScopedEnvironmentVariable>(
+                "GMX_PCFF_EXACT_RESPA_GPU_CAP_EXPLICIT_NTOMP", std::string("0"));
+    }
     const auto [systemIdParam, pinMode, threadProbe] = GetParam();
     if (exactRespaThreadProbeIsRedundant(threadProbe))
     {
@@ -4899,7 +5079,7 @@ TEST_P(PcffRespaRestartAffinityParityTest, RestartFromCheckpointMatchesFullExact
     const std::string fullEdrFileName = runner_.edrFileName_;
     const std::string fullTrrFileName = runner_.fullPrecisionTrajectoryFileName_;
 
-    CommandLine fullRunCaller = makeExactRespaRestartCaller(pinModeValue);
+    CommandLine fullRunCaller = (useGpu ? makePcffValidationGpuCaller(pinModeValue, true) : makeExactRespaRestartCaller(pinModeValue));
     {
         ScopedProcessAffinityRestorer runAffinityRestorer;
         const ScopedMdrunTestOpenMPThreads threadOverride(candidateThreads);
@@ -4919,7 +5099,7 @@ TEST_P(PcffRespaRestartAffinityParityTest, RestartFromCheckpointMatchesFullExact
     const std::string splitTrrFileName        = runner_.fullPrecisionTrajectoryFileName_;
     const std::string splitCheckpointFileName = runner_.cptOutputFileName_;
 
-    CommandLine firstPartCaller = makeExactRespaRestartCaller(pinModeValue);
+    CommandLine firstPartCaller = (useGpu ? makePcffValidationGpuCaller(pinModeValue, true) : makeExactRespaRestartCaller(pinModeValue));
     firstPartCaller.addOption("-nsteps", halfSteps);
     {
         ScopedProcessAffinityRestorer runAffinityRestorer;
@@ -4935,7 +5115,7 @@ TEST_P(PcffRespaRestartAffinityParityTest, RestartFromCheckpointMatchesFullExact
                                         candidateThreads,
                                         "first affinity restart segment");
 
-    CommandLine secondPartCaller = makeExactRespaRestartCaller(pinModeValue);
+    CommandLine secondPartCaller = (useGpu ? makePcffValidationGpuCaller(pinModeValue, true) : makeExactRespaRestartCaller(pinModeValue));
     secondPartCaller.addOption("-cpi", splitCheckpointFileName);
     {
         ScopedProcessAffinityRestorer runAffinityRestorer;
@@ -4953,6 +5133,17 @@ TEST_P(PcffRespaRestartAffinityParityTest, RestartFromCheckpointMatchesFullExact
     expectExactRespaRestartParityOutputs(
             systemId, fullEdrFileName, splitEdrFileName, fullTrrFileName, splitTrrFileName);
 }
+
+TEST_P(PcffRespaRestartAffinityParityTest, RestartFromCheckpointMatchesFullExactRunWithAffinity)
+{
+    checkBackend(false);
+}
+#if GMX_GPU_CUDA
+TEST_P(PcffRespaRestartAffinityParityTest, RestartFromCheckpointMatchesFullExactRunWithAffinityOnGpu)
+{
+    checkBackend(true);
+}
+#endif
 
 TEST_P(PcffRespaOpenMPAffinityParityTest, ExactRespaCpuMatchesNtompOneOracleWithAffinity)
 {
