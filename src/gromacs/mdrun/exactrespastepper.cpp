@@ -37,6 +37,7 @@
 #endif
 #include "gromacs/math/functions.h"
 #include "gromacs/mdtypes/commrec.h"
+#include "gromacs/mdtypes/observablesreducer.h"
 #include "gromacs/gpu_utils/gpueventsynchronizer.h"
 #include "gromacs/mdlib/exactrespaimagetracker.h"
 #include "gromacs/mdlib/force.h"
@@ -2054,39 +2055,48 @@ void prepareExactRespaVelocityVerletObservables(
         cgloFlags |= CGLO_PRESSURE;
     }
 
-    compute_globals(context.gstat,
-                    context.mpiComm,
-                    &context.inputRecord,
-                    context.fr,
-                    context.ekind,
-                    makeConstArrayRef(context.state->x),
-                    makeConstArrayRef(context.state->v),
-                    context.state->box,
-                    context.mdatoms,
-                    context.nrnb,
-                    context.vcm,
-                    context.wallCycle,
-                    context.enerd,
-                    context.forceVir,
-                    context.shakeVir,
-                    context.totalVir,
-                    context.pres,
-                    context.nullSignaller,
-                    context.state->box,
-                    context.sumEkinhOld,
-                    cgloFlags,
-                    context.step,
-                    context.observablesReducer);
+    const auto computeGlobals = [&](const int flags) {
+        compute_globals(context.gstat,
+                        context.mpiComm,
+                        &context.inputRecord,
+                        context.fr,
+                        context.ekind,
+                        makeConstArrayRef(context.state->x),
+                        makeConstArrayRef(context.state->v),
+                        context.state->box,
+                        context.mdatoms,
+                        context.nrnb,
+                        context.vcm,
+                        context.wallCycle,
+                        context.enerd,
+                        context.forceVir,
+                        context.shakeVir,
+                        context.totalVir,
+                        context.pres,
+                        context.nullSignaller,
+                        context.state->box,
+                        context.sumEkinhOld,
+                        flags,
+                        context.step,
+                        context.observablesReducer);
+    };
 
     if (context.stopCenterOfMass)
     {
+        // Gather momentum first, then form kinetic observables from the same
+        // corrected full-step velocities that are written to the checkpoint.
+        // Computing temperature before removing COM gives a restarted NVT run
+        // a different kinetic state, even when its stored x/v are identical.
+        computeGlobals(CGLO_GSTAT | CGLO_STOPCM);
         process_and_stopcm_grp(nullptr,
                                context.vcm,
                                *context.mdatoms,
                                makeArrayRef(context.state->x),
                                makeArrayRef(context.state->v));
         inc_nrnb(context.nrnb, eNR_STOPCM, context.mdatoms->homenr);
+        context.observablesReducer->markAsReadyToReduce();
     }
+    computeGlobals(cgloFlags & ~CGLO_STOPCM);
 
     *context.savedConservedQuantity = 0;
     *context.lastEkin               = context.enerd->term[InteractionFunction::KineticEnergy];

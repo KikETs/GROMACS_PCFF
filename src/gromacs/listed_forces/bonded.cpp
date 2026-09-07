@@ -695,7 +695,11 @@ bond_class2(int              nbonds,
 
         const SimdReal dist2      = dx * dx + dy * dy + dz * dz;
         const SimdReal invDist    = invsqrt(max(dist2, real_eps));
-        const SimdReal dist       = dist2 * invDist;
+        // Correct the rounded reciprocal-square-root product before subtracting
+        // r0: stiff Class2 bonds amplify a one-ulp error in the bond length.
+        const SimdReal approximateDist = dist2 * invDist;
+        const SimdReal dist = fma(fma(-approximateDist, approximateDist, dist2),
+                                  SimdReal(0.5_real) * invDist, approximateDist);
         const SimdReal dr         = dist - load<SimdReal>(coeff + 3 * GMX_SIMD_REAL_WIDTH);
         const SimdReal dr2        = dr * dr;
         const SimdReal dr3        = dr2 * dr;
