@@ -316,7 +316,9 @@ GMX_DEVICE_FUNC_ATTRIBUTE static inline void bond_class2_gpu(const int          
     const int    ki  = pbcDxAiucGpu<calcVir>(pbcAiuc, gm_xq[ai], gm_xq[aj], dx);
     const float  rsq = gmxDeviceNorm2(dx);
     const float  invR = (rsq > 0.0F) ? gmxDeviceRSqrt(rsq) : 0.0F;
-    const float  r   = rsq * invR;
+    // Stiff Class2 bonds amplify the extra rounding in rsq * rsqrt(rsq).
+    // Evaluate the length directly before subtracting the equilibrium length.
+    const float  r   = gmxDeviceSqrt(rsq);
     const float  dr  = r - params.r0;
     const float  dr2 = dr * dr;
     const float  dr3 = dr2 * dr;
