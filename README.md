@@ -18,12 +18,14 @@ polymer consistent force field (PCFF) and other LAMMPS Class2 force fields. It a
 A model prepared and checked in LAMMPS can then use GROMACS CPU and GPU execution,
 PME, and the GROMACS analysis tools without reparameterization.
 
-> **Version used in the paper.** The manuscript *PCFF in GROMACS: Implementation,
-> Numerical Evaluation, and GPU Performance* evaluates Git revision
+> **Version used in the paper.** The manuscript *GROMACS_PCFF: Implementation,
+> Numerical Evaluation, and GPU Performance of PCFF in GROMACS* evaluates Git revision
 > `1481bc65340ffa2c9ef722cef288fc37f9718b1b`, tagged `paper-20260907`.
 > The `main` branch adds documentation and the command-line wrapper
 > `tools/convert_lammps_pcff.py` to this tag; the GROMACS source code is the same.
-> You can check this with `git diff --stat paper-20260907 main`.
+> You can check this with `git diff --stat paper-20260907 main`. The changes since the
+> tag and the plan for the next release are listed in
+> [`docs/releases/paper-20260907.md`](docs/releases/paper-20260907.md).
 > Archives: [10.5281/zenodo.22655318](https://doi.org/10.5281/zenodo.22655318)
 > (code and initial validation data) and
 > [10.5281/zenodo.24914473](https://doi.org/10.5281/zenodo.24914473)
@@ -280,7 +282,13 @@ export GMX_PCFF_MTTK_NRESET_STEPS=80000          # MTTK reference-cell reset int
 
 The complete set of recorded values and their definitions is in
 `environment_options.json` of `reproducibility_supplement_20260909.zip`
-(Zenodo 10.5281/zenodo.24914473).
+(Zenodo 10.5281/zenodo.24914473) and in Table S1 of the paper's Supporting Information.
+
+> **Planned change.** These environment variables are a stopgap of the evaluated
+> revision. The next release is planned to replace them with MDP options so that a run
+> input (TPR) file records every convention it uses. Until then, set the variables
+> above explicitly in every run, and record them with your results. Runs without them
+> use the GROMACS defaults, which differ from the LAMMPS conventions.
 
 ### 5.3 Run
 
@@ -313,6 +321,11 @@ Before production, compare against LAMMPS on your own model:
    per-atom forces. Section 6 shows a complete example.
 3. **Propagation:** run a short NVE trajectory and check the energy drift.
 4. **Continuation:** compare an uninterrupted run with a run restarted from a checkpoint.
+5. **Ensemble:** before NPT or long GPU production, compare density and structure with
+   LAMMPS for the pressure, thermostat, and barostat settings you plan to use.
+
+Transport observables (diffusion, conductivity) need their own comparison; the paper
+does not validate them.
 
 ## 6. Worked example: six-atom comparison with LAMMPS
 
@@ -379,8 +392,10 @@ slightly different numbers.
 - Static forces for 139 configurations from 17 polymer electrolyte systems agree with
   LAMMPS CPU double to within a maximum relative RMS difference of 1.3 × 10⁻⁶
   (GROMACS CPU double) and 4.6 × 10⁻⁵ (GPU mixed precision).
-- In 1.2 ns NPT runs from three velocity seeds, CPU double densities matched LAMMPS
-  within 0.007 g cm⁻³.
+- In 1.2 ns NPT runs at 353 K and 1 atm from three velocity seeds, CPU double densities
+  matched LAMMPS within 0.007 g cm⁻³. This comparison covers one 7,060-atom model, one
+  initial structure, and CPU double only; no equivalence margin was set in advance, and
+  GPU NPT runs were not compared.
 - GPU trajectories, like those of unmodified GROMACS, are not bitwise reproducible
   between runs or across restarts.
 - Mixed-precision NVE runs show larger energy drift than CPU double; validate the
@@ -399,7 +414,11 @@ slightly different numbers.
 | GPU mixed (`gmx`, `-nb gpu`) | Screening and long production runs after ensemble checks | 8.85–9.55× |
 
 \* Two 7,400–7,700-atom polymer electrolyte models, Ryzen 9 9900X with RTX 5070 Ti,
-r-RESPA 0.5/2 fs, NVT at 353 K. Timing depends on hardware, system, and settings.
+r-RESPA 0.5/2 fs, NVT at 353 K, `nstlist = 80` (40 fs), GPU runs with
+`-nb gpu -pme gpu -bonded gpu -update cpu`. With `nstlist = 4` (2 fs), the ratios were
+0.63–0.70× (CPU double), 0.96–1.05× (CPU mixed), and 3.70–4.02× (GPU mixed), so the
+neighbor list interval matters as much as the execution path. Timing depends on
+hardware, system, and settings.
 
 ## 9. Troubleshooting
 

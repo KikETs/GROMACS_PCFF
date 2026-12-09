@@ -1,41 +1,71 @@
 # Known Limitations
 
-This document lists current technical and physical limitations of the GROMACS-PCFF bridge.
+This document lists the technical and physical limitations of revision
+`1481bc65340ffa2c9ef722cef288fc37f9718b1b` (tag `paper-20260907`). The user-facing
+summary is in [README.md](../README.md), section 7.
 
-Current issue source of truth:
+Sources of truth:
 
-- [Current Active Issues](current_active_issues.md)
 - [Current Status Note](current_status_note.md)
-- [Transport Scope Matrix](transport_scope_matrix.md)
+- [Current Active Issues](current_active_issues.md)
 
-## 1. Charged Transport Readiness
+## 1. Input Scope
 
-**Issue:** Diffusion, conductivity, transference, and cNE0 are not production-validated.
+**Issue:** The converter accepts LAMMPS data files with inline Class2 coefficients,
+orthorhombic boxes, `lj/class2/coul/long` with sixth-power mixing, and
+`special_bonds lj/coul 0.0 0.0 1.0`. Triclinic boxes and explicit cross-type `pair_coeff`
+overrides are not supported.
 
-**Current evidence:** The latest PolyGen CPU/GPU transport screening is 10 ns. The local charged transport protocol requires at least 20 ns.
+**Boundary:** A data file does not record the mixing rule, exclusions, or reciprocal-space
+settings, so the converter cannot detect a model that uses other settings.
 
-**Boundary:** NE is currently screening-only. HTP-MD-style cNE0 is diagnostic-only.
+## 2. Parameters
 
-## 2. LAMMPS-vs-GROMACS Transport Parity
+**Issue:** The bridge uses the supplied coefficients as given. It does not type atoms or
+assign parameters, and coefficients annotated as unassigned keep their values.
 
-**Issue:** LAMMPS-vs-GROMACS charged transport parity is not closed.
+**Current evidence:** All 17 source systems of the paper contain unassigned coefficients,
+including bond stretching terms in two systems (SI Table S6).
 
-**Current evidence:** The 2026-05-10 transport analysis compares GROMACS CPU and GPU. LAMMPS production dump data was used only for topology metadata in that analysis.
+## 3. Transport Properties
 
-## 3. Chemistry Scope
+**Issue:** Diffusion, conductivity, transference, and cNE0 have not been compared with
+LAMMPS for the evaluated revision.
 
-**Issue:** Broad PCFF chemistry remains unsupported.
+**Current evidence:** Earlier-build comparisons differ from LAMMPS by -28.45% to +4.63%
+(seven systems) and depend on the analysis window (SI Table S38). They are historical
+observations, not validation.
 
-**Current evidence:** The bridge is bounded to the explicitly validated PT8/M11 subsets. The CSV-scope audit is not a broad chemistry pass.
+## 4. GPU Reproducibility And Mixed-Precision Drift
 
-## 4. Strict GPU Performance
+**Issue:** GPU trajectories exceed strict run-to-run and restart criteria, as do those of
+unmodified GROMACS. Mixed-precision NVE runs drift more than CPU double.
 
-**Issue:** Strict PolyGen GPU production remains below the 200 ns/day target.
+**Boundary:** Check the ensemble for your system before long GPU production runs.
 
-**Current evidence:** Final strict GPU full-run production speed is `147.315 ns/day` mean under `-nb gpu -pme cpu -bonded gpu -update cpu`.
+## 5. Ensemble Evidence
 
-**Boundary:** Runtime-condition changes that alter physics are not acceptable as performance fixes.
+**Issue:** The NPT comparison with LAMMPS covers one 7,060-atom model at 353 K and 1 atm,
+three velocity seeds from one initial structure, 1.2 ns, and CPU double only, without a
+predefined equivalence margin.
 
-## 5. Historical rc1 Limitations
+## 6. Throughput
 
-Older `v1.0.0-rc1` density/transport wording is superseded by the current status documents. Historical reports are retained as evidence, but they are not active issue definitions unless listed in [Current Active Issues](current_active_issues.md).
+**Issue:** The throughput ratios were measured on one workstation for two models. They
+depend strongly on the neighbor list interval: with `nstlist = 4` instead of 80, CPU
+double fell from 1.52-1.71x to 0.63-0.70x of LAMMPS CPU double, and GPU mixed from
+8.85-9.55x to 3.70-4.02x (SI Table S27). LAMMPS accelerator packages were not
+benchmarked.
+
+## 7. Configuration Through Environment Variables
+
+**Issue:** Several LAMMPS conventions are set through `GMX_PCFF_*` environment variables
+that the TPR file does not record (`README.md`, section 5.2). The next release is planned
+to replace them with MDP options.
+
+## 8. Historical Limitations
+
+The `v1.0.0-rc1` wording and the May 2026 milestone limitations (10 ns transport
+screening, 147.315 ns/day strict GPU speed with PME on the CPU) are superseded. Historical
+reports are retained as evidence, but they are not active issue definitions unless listed
+in [Current Active Issues](current_active_issues.md).

@@ -4,7 +4,10 @@ The older `Production-Ready` / `Qualified-Ready` wording overstated the current 
 
 Source of truth:
 
-- [Current Status Note](current_status_note.md)
+- [Current Status Note](current_status_note.md): its first section, based on the paper's
+  evaluation of revision `1481bc6`, is the current claim boundary. The milestone rows
+  below predate that evaluation and describe the frozen fixtures and dense-box test
+  systems only.
 - [Machine-Readable Support Matrix](../tests/reference_results/pcff_ion_narrow_claim/support_matrix.json)
 
 | Scope Item | Current Status | Evidence | Present-Tense Boundary |
@@ -22,9 +25,11 @@ Source of truth:
 | Charged transport observables | `unsupported` for readiness | M10 method readiness + M11.2 transport-facing report | No LAMMPS-vs-GROMACS charged transport parity or publication-grade transport claim |
 | PolyGen exact r-RESPA CPU/GPU transport screening | `screening-only` | 2026-05-10 PolyGen screening report | 10 ns GROMACS CPU/GPU NE screening only; cNE0 remains diagnostic |
 | Broad chemistry outside PT8 subset | `unsupported` | CSV scope audit | No chemistry-complete PCFF claim |
+| Paper evaluation, revision `1481bc6` (HTP-MD polymer electrolytes) | `archived-exact` for the stated tests | Paper and SI; Zenodo 10.5281/zenodo.24914473 | Static forces for 139 configurations; 1 ns NVE of one state; 1.2 ns CPU double NPT at 1 atm for one model; throughput on one workstation. No transport validation; GPU trajectories exceed strict reproducibility criteria |
 
 Status definitions come from the support matrix JSON:
 
 - `exact`: checked-in artifact directly supports the statement inside a frozen scope
+- `archived-exact`: an artifact archived on Zenodo with the paper directly supports the statement inside the stated scope
 - `approximate`: diagnostic evidence exists, but it is too caveated to justify readiness language
 - `unsupported`: present-tense support claim is blocked by direct evidence or an explicit scope boundary

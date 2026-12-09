@@ -3,127 +3,124 @@
 GROMACS-PCFF bridge
 ===================
 
-This page documents the PCFF/Class2 bridge in this derived fork. It is not a
-claim about upstream |Gromacs| and it is not broad PCFF support.
+This page summarizes the PCFF/Class2 bridge in this derived fork. It is not a
+claim about upstream |Gromacs|. The repository ``README.md`` is the user guide:
+it gives the build, conversion, and run commands, and this page follows it.
 
 Current source of truth
 -----------------------
 
-Before using or citing the bridge, check these files from the repository root:
+* ``README.md``: installation, conversion, MDP settings, environment variables,
+  supported inputs, validation status, and execution paths.
+* ``docs/current_status_note.md``: the current claim boundary, based on the
+  evaluation of revision ``1481bc65340ffa2c9ef722cef288fc37f9718b1b``
+  (tag ``paper-20260907``) reported in the paper *GROMACS_PCFF: Implementation,
+  Numerical Evaluation, and GPU Performance of PCFF in GROMACS*.
+* ``docs/current_active_issues.md`` and ``docs/known_limitations.md``: open
+  issues and limitations.
+* ``docs/releases/paper-20260907.md``: changes after the evaluated tag and the
+  plan for the next release.
+* ``docs/history/README_development_20260908.md``: the development record,
+  including the earlier PT8/M11 milestone scope.
 
-* ``README.md`` for installation, usage, supported inputs, and limitations.
-* ``docs/history/README_development_20260908.md`` for the development record
-  and earlier scope statements.
-* ``docs/current_status_note.md`` for the current claim boundary.
-* ``docs/current_active_issues.md`` for unresolved work.
-* ``tests/reference_results/pcff_ion_narrow_claim/support_matrix.json`` for the
-  machine-readable support matrix.
-* ``tests/reference_results/pcff_ion_narrow_claim/narrow_claim_summary.json`` for
-  the compact supported and unsupported claim summary.
-
-Supported scope
----------------
-
-The checked-in evidence currently supports only the bounded scope below.
+Supported inputs
+----------------
 
 .. list-table::
    :header-rows: 1
-   :widths: 24 38 38
+   :widths: 30 70
 
-   * - Area
+   * - Item
      - Supported
-     - Not supported
-   * - Chemistry typing/export
-     - The frozen PT8 SPE cases:
-       ``monoglyme_litfsi_1to1``, ``diglyme_litfsi_1to1``, and
-       ``triglyme_litfsi_2to2``.
-     - Broad PCFF chemistry or the CSV snapshot target. The current CSV audit is
-       not release-ready.
-   * - M5 chemistry expansion
-     - One workflow-level charged assembly with an acyclic alkane neutral
-       additive: ``monoglyme_ethane_litfsi_1to1``.
-     - Broad alkane, arbitrary co-solvent, dense ensemble, or transport
-       readiness from that single M5 assembly.
-   * - Charged mechanics
-     - Frozen Class2/LJ 9-6/long-range Coulomb semantics, sixth-power mixing,
-       and ``special_bonds lj/coul 0.0 0.0 1.0 angle no dihedral no`` on the
-       checked fixtures.
-     - Arbitrary charged cross-pair overrides or generic charged topology
-       readiness.
-   * - Dense charged parity
-     - ``gate_h_dense_salt_polymer_2x2x2`` in the M4 strict subset, and the two
-       M11.4/M11.6 strict-PCFF-qualified dense charged pairs at their declared
-       pressure protocols.
-     - Direct ambient ``1 bar`` equilibrium dense charged parity or generic dense
-       charged ensemble readiness.
-   * - Transport-facing evidence
-     - GROMACS CPU/GPU 10 ns screening diagnostics in the 2026-05-10 PolyGen
-       report.
-     - LAMMPS-vs-GROMACS charged transport parity or charged transport readiness.
+   * - Input file
+     - LAMMPS ``atom_style full`` data file with inline Class2 coefficient
+       sections, as written by LUNAR or by LAMMPS ``write_data``.
+   * - Box
+     - Orthorhombic only. Triclinic boxes are rejected.
+   * - Pair style
+     - ``lj/class2/coul/long`` with ``pair_modify mix sixthpower``. Explicit
+       ``pair_coeff`` overrides between different atom types are not supported.
+   * - Special bonds
+     - ``special_bonds lj/coul 0.0 0.0 1.0``: 1-2 and 1-3 pairs excluded,
+       1-4 pairs unscaled.
+   * - Bonded styles
+     - ``class2`` bond, angle, dihedral, and improper styles with all of their
+       cross terms.
+   * - Parameters
+     - Used as given. The converter does not assign atom types or parameters,
+       and coefficients annotated as unassigned keep their values (often zero).
 
-Required user stance
---------------------
+A data file does not record the mixing rule, the exclusions, or the
+reciprocal-space settings. The converter cannot detect a model that uses other
+settings; check them in the LAMMPS input.
 
-Use the bridge as a validation-bounded research path. Do not treat a successful
-parser/emitter run as scientific support for a new chemistry or ensemble.
+Validation status
+-----------------
 
-For any new system, the minimum evidence chain is:
+The paper evaluates revision ``1481bc6`` against LAMMPS CPU double:
 
-1. Typing/export evidence for the exact chemistry.
-2. Frozen mechanics evidence for Class2 bonded terms, LJ 9-6 mixing, exclusions,
-   and charged long-range semantics.
-3. Dense ensemble evidence for the exact pressure and thermostat/barostat
-   protocol being claimed.
-4. Transport analysis only after the active 20 ns and LAMMPS-vs-GROMACS parity
-   issues are closed.
+* Static forces for 139 configurations from 17 polymer electrolyte systems
+  agree to a maximum relative RMS difference of 1.3e-6 (CPU double) and
+  4.6e-5 (GPU mixed). Two further configurations need a larger LAMMPS ghost
+  communication cutoff and remain diagnostic.
+* In 1 ns NVE runs of one 7,060-atom state, CPU double showed less energy drift
+  than LAMMPS; mixed-precision runs drifted more.
+* In 1.2 ns NPT runs at 353 K and 1.01325 bar (1 atm) from three velocity seeds,
+  CPU double densities matched LAMMPS within 0.007 g cm\ :sup:`-3`. The
+  comparison covers one model, one initial structure, and CPU double only, and
+  no equivalence margin was set in advance.
+* GPU trajectories, like those of unmodified |Gromacs|, exceed strict
+  run-to-run and restart reproducibility criteria.
+* Transport properties have not been compared with LAMMPS for this revision.
 
-Common entry points
--------------------
+Execution paths
+---------------
 
-Run commands from the repository root unless the tool says otherwise.
+.. list-table::
+   :header-rows: 1
+   :widths: 25 40 35
 
-Typing and chemistry-scope checks::
+   * - Path
+     - Use
+     - Throughput relative to LAMMPS CPU double
+   * - CPU double (``gmx_d``)
+     - Reference calculations and checks of a new model
+     - 1.52-1.71x
+   * - CPU mixed (``gmx``)
+     - CPU production when double precision is not required
+     - 2.31-2.49x
+   * - GPU mixed (``gmx``)
+     - Screening and production after ensemble checks
+     - 8.85-9.55x
 
-    python tools/run_typing_validation/generate.py
-    python tools/run_csv_scope_audit/generate.py
+The ratios were measured for two 7,400-7,700-atom models on one workstation
+(Ryzen 9 9900X, RTX 5070 Ti) with ``nstlist = 80`` (40 fs). With
+``nstlist = 4`` (2 fs), CPU double reached 0.63-0.70x and GPU mixed
+3.70-4.02x.
 
-Frozen short-MD and r-RESPA parity harnesses::
+Required checks for a new model
+-------------------------------
 
-    python tools/pcff_short_md_parity/prepare_reference.py --lammps-cmd lmp
-    python tools/pcff_respa_parity/run.py --prepare-reference --lammps-cmd lmp
+A successful conversion does not establish that a new chemistry or ensemble is
+supported. Before production, follow the checks in section 5.4 of
+``README.md``: compare parameters and static forces with LAMMPS, run a short
+NVE test, compare the ensemble for the pressure and thermostat settings you
+plan to use, and test restarts on the chosen execution path. Validate transport
+observables separately.
 
-PolyGen multi-system orchestration helpers::
+LAMMPS conventions that have no MDP option are currently selected with
+environment variables (``README.md``, section 5.2). The next release is planned
+to replace them with MDP options.
 
-    python tools/pcff_respa_parity/polygen_multisystem_manifest.py
-    python tools/pcff_respa_parity/polygen_multisystem_worker.py --help
-    python tools/pcff_respa_parity/polygen_multisystem_collect_results.py --help
-    python tools/pcff_respa_parity/polygen_multisystem_transport_analysis.py --help
+Non-claims
+----------
 
-Use ``GMX_BIN`` when a tool should use a specific GROMACS binary, ``LMP_BIN`` for
-LAMMPS, ``PCFF_BRIDGE_REPO`` for the data-bridge sibling repository, and
-``CSV_SCOPE_ADAPTER_PYTHON`` for the CSV-scope adapter Python interpreter.
+Do not make these claims from the current repository state:
 
-Current non-claims
-------------------
-
-Do not make any of these claims from the current repository state:
-
-* Full PCFF readiness across all chemistries.
-* Charged polymer-electrolyte transport readiness.
-* Direct ambient ``1 bar`` equilibrium dense charged parity.
-* Generic dense charged ensemble parity outside the explicit M11 subsets.
-* LAMMPS-vs-GROMACS charged transport parity.
-* Endpoint continuation safety from the corrected TP1 final coordinates.
-* ACPYPE/GAFF2-prepared artifacts as strict PCFF parity evidence.
-
-Validation checklist before citing results
-------------------------------------------
-
-Before writing a claim or release note, check:
-
-* ``docs/current_status_note.md`` for the reusable public claim.
-* ``docs/current_active_issues.md`` for unresolved limitations.
-* ``docs/release_readiness_matrix.md`` for release-readiness blockers.
-* ``tests/reference_results/pcff_ion_narrow_claim/support_matrix.json`` for the
-  exact support status.
-* The specific validation report and artifact paths for the system being cited.
+* Support for PCFF chemistry, typing, or parameter assignment beyond the
+  supplied coefficients.
+* Ensemble agreement beyond the tested model and protocol, or for GPU NPT runs.
+* LAMMPS-vs-GROMACS transport agreement.
+* Bitwise reproducibility of GPU trajectories.
+* That coefficients annotated as unassigned in a source model are physically
+  appropriate.

@@ -1,6 +1,73 @@
 # Current Status Note
 
-## Update
+## Current Claim Boundary (revision 1481bc6)
+
+This section is the current claim boundary. It follows the evaluation of revision
+`1481bc65340ffa2c9ef722cef288fc37f9718b1b` (tag `paper-20260907`) in the paper
+*GROMACS_PCFF: Implementation, Numerical Evaluation, and GPU Performance of PCFF in
+GROMACS* and its Supporting Information (Zenodo
+[10.5281/zenodo.22655318](https://doi.org/10.5281/zenodo.22655318) and
+[10.5281/zenodo.24914473](https://doi.org/10.5281/zenodo.24914473)). The user-facing
+summary is in [README.md](../README.md), sections 7 and 8.
+
+Supported by the paper's evidence, for LAMMPS PCFF/Class2 data files with orthorhombic
+boxes, `lj/class2/coul/long`, sixth-power mixing, and `special_bonds lj/coul 0.0 0.0 1.0`:
+
+- **Conversion:** the supplied coefficients and charges are exported without change
+  (1,416,750 emitted coefficient values in two models agree after unit conversion).
+  Coefficients annotated as unassigned in the source keep their values.
+- **Static forces:** for 139 configurations from 17 polymer electrolyte systems, maximum
+  force relative RMS differences from LAMMPS CPU double are 1.3e-6 (CPU double), 4.5e-5
+  (CPU mixed), and 4.6e-5 (GPU mixed). No acceptance threshold was predefined. Two further
+  configurations (replica 1416701) remain diagnostic; they need a 30 Å LAMMPS ghost
+  communication cutoff and keep Coulomb energy differences.
+- **NVE:** in 1 ns runs of state 2706801 (7,060 atoms), CPU double drifts less than
+  LAMMPS; mixed precision drifts more (at most 1.302e-5 kJ mol-1 ps-1 per atom).
+- **NPT at ambient pressure:** for the same model, 1.2 ns CPU double runs at 353 K and
+  1.01325 bar from three velocity seeds match LAMMPS densities within 0.007 g cm-3 and
+  share the Li-O radial distribution peak. This is a direct ambient-pressure comparison
+  for one charged polymer electrolyte model, one initial structure, and CPU double only,
+  without a predefined equivalence margin.
+- **Throughput:** on one workstation (Ryzen 9 9900X, RTX 5070 Ti) with `nstlist = 80`,
+  GROMACS reaches 1.52-1.71x (CPU double), 2.31-2.49x (CPU mixed), and 8.85-9.55x
+  (GPU mixed) of LAMMPS CPU double; with `nstlist = 4` the ratios are 0.63-0.70x,
+  0.96-1.05x, and 3.70-4.02x.
+
+### Public Claim To Reuse
+
+> GROMACS_PCFF converts supplied PCFF/Class2 models from LAMMPS data files with
+> orthorhombic boxes and sixth-power mixing, reproduces LAMMPS CPU double forces at fixed
+> coordinates to within 1.3e-6 (CPU double) and 4.6e-5 (GPU mixed) maximum relative RMS
+> difference for 139 configurations, and matched LAMMPS densities within 0.007 g cm-3 in
+> 1.2 ns CPU double NPT runs at 1 atm for one model. GPU trajectories exceed strict
+> reproducibility criteria, and transport properties have not been validated.
+
+### Non-Claims
+
+Do not claim the following from the current evidence:
+
+- support for PCFF chemistry, typing, or parameter assignment beyond the supplied
+  coefficients, or physical adequacy of coefficients annotated as unassigned;
+- ensemble agreement for other models or protocols, for GPU NPT runs, or with a
+  predefined equivalence margin;
+- LAMMPS-vs-GROMACS transport agreement for any revision (Table S38 of the paper lists
+  earlier-build comparisons with their limits);
+- bitwise or strict-criterion reproducibility of GPU trajectories, including restarts;
+- that the throughput ratios hold for other hardware, systems, or neighbor list settings.
+
+### Relation To The Development Milestones
+
+The milestone record below (PT8, M4, M5, M10, M11, TP1) predates the paper evaluation.
+It concerns small frozen fixtures and dense-box test systems, not the HTP-MD polymer
+electrolyte models of the paper. Its statement that direct ambient `1 bar` equilibrium
+dense charged parity is unsupported refers to those milestone systems (M11.5/M11.6). It
+does not contradict the paper's 1 atm NPT comparison, and it is not a general statement
+about ambient-pressure runs. Neither result establishes ambient-pressure agreement for
+other systems.
+
+## Development Milestone Record (through May 2026)
+
+### Update
 
 This note still describes the default broad-scope boundary outside any explicitly expanded subset.
 
@@ -22,7 +89,7 @@ For the latest GROMACS-only PolyGen exact r-RESPA CPU/GPU screening, see [PolyGe
 
 For the active unresolved work list after the Markdown audit, see [Current Active Issues](current_active_issues.md).
 
-## Bottom Line
+### Bottom Line
 
 Current evidence supports a bounded PCFF / ion-compatible claim:
 
@@ -33,7 +100,7 @@ Machine-readable sources of truth:
 - [narrow_claim_summary.json](../tests/reference_results/pcff_ion_narrow_claim/narrow_claim_summary.json)
 - [support_matrix.json](../tests/reference_results/pcff_ion_narrow_claim/support_matrix.json)
 
-## Chemistry Scope Statement
+### Chemistry Scope Statement
 
 Baseline deterministic typing/export is validated for three frozen, net-neutral SPE cases:
 
@@ -64,7 +131,7 @@ Primary evidence:
 - [M11.6 staged 1 bar campaign summary](../tests/reference_results/pcff_charged_expansion/m2_broad_v4_staged_250bar_to_1bar/m2_staged_1bar_campaign_summary.json)
 - [CSV scope audit summary](../tests/reference_results/csv_scope_audit/coverage_audit_summary.json)
 
-## Charged Semantic Scope Statement
+### Charged Semantic Scope Statement
 
 Charged support is exact only for the following frozen semantics:
 
@@ -115,7 +182,7 @@ Primary evidence:
 - [M11.6 staged 1 bar campaign summary](../tests/reference_results/pcff_charged_expansion/m2_broad_v4_staged_250bar_to_1bar/m2_staged_1bar_campaign_summary.json)
 - [M10 method readiness summary](../tests/reference_results/m10/method_readiness_summary.json)
 
-## Non-Claims
+### Non-Claims
 
 The repository does not currently justify any of the following present-tense claims:
 
@@ -126,8 +193,8 @@ The repository does not currently justify any of the following present-tense cla
 - parser/emitter success as a stand-in for scientifically usable charged support
 - ACPYPE/GAFF2-prepared artifacts as strict PCFF parity evidence
 
-## Public Claim To Reuse
+### Milestone Claim (May 2026, superseded for public use)
 
-Use this sentence when describing current scope:
+This sentence described the milestone scope before the paper evaluation. Use the claim at the top of this note instead:
 
 > Current evidence supports a bounded PCFF / ion-compatible claim: the bridge can deterministically type and export the frozen PT8 supported SPE subset, it preserves charged Class2/LJ 9-6/long-range Coulomb mechanics on frozen small fixtures, the exact TP1 `dense_salt_polymer` thermal-runaway blocker is superseded only for the corrected 5 ns NPT rerun, one explicit strict-PCFF-qualified charged dense-box subset (`gate_h_dense_salt_polymer_2x2x2`) passes M4 separated mechanical, structural / density, and short-horizon transport-facing CPU/GPU observable validation, M11.4 broadens M2 dense charged parity to two strict-PCFF-qualified dense charged pairs at `250 bar` over 100 ps target / final 50 ps, M11.6 adds pressure-preconditioned staged `250 bar -> 1 bar` dense parity for those same pairs over 100 ps precondition / 100 ps target / final 50 ps target analysis, and one M5 workflow-level charged assembly (`monoglyme_ethane_litfsi_1to1`) adds an acyclic alkane neutral additive. It does not support broad PCFF chemistry coverage, direct ambient 1 bar equilibrium dense charged parity, generic dense charged ensemble readiness, LAMMPS-vs-GROMACS charged transport parity, endpoint continuation safety from the corrected TP1 final coordinates, arbitrary neutral co-solvents, or charged transport readiness.
