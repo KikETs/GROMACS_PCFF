@@ -1,13 +1,16 @@
+> **Development record.** This is the repository README as of 2026-09-08, kept for reference.
+> Links point to the original reports. For installation and usage, see the [current README](../../README.md).
+
 # GROMACS-PCFF Bridge
 
 The 2026-09-05 feature freeze and implementation-paper claim are documented in
-[Implementation paper scope](docs/implementation_paper_scope_20260905.md).
+[Implementation paper scope](../implementation_paper_scope_20260905.md).
 This bounds the new validation work; historical reports below remain historical evidence.
 
 This repository tracks an evidence-backed PCFF/Class2 bridge between frozen LAMMPS fixtures and a specialized GROMACS fork. Broad PCFF chemistry, generic charged dense-box readiness, and charged transport readiness are still not claimed. One explicit charged dense-box subset is validated on a strict-PCFF-qualified paired artifact path; see the M11.1 and M11.2 reports below. M11.3 adds one workflow-level chemistry expansion with an acyclic alkane neutral additive in a charged Li/TFSI assembly. M11.4 upgrades M2 dense charged parity from the old one-system 10 ps result to a two-system, 100 ps / final 50 ps high-pressure `250 bar` campaign. M11.5 records diagnostic root-cause evidence for the still-unresolved direct ambient `1 bar` dense-parity failure. M11.6 adds a pressure-preconditioned staged `250 bar -> 1 bar` dense-parity pass, but it is not an ambient `1 bar` equilibrium PASS. The historical TP1 `dense_salt_polymer` thermal-runaway blocker is separately superseded by a corrected 5 ns exact-system NPT rerun, but that endpoint is not transport-entry-ready because the final box is smaller than twice the 0.9 nm cutoff.
 
 ## Current Status
-The baseline implementation boundary is documented in [Current Status Note](docs/current_status_note.md). The explicit charged dense-box subset expansion is documented in [M11.1 Charged Subset Expansion](docs/validation_report_m11_1_pcff_charged_subset.md), [M11.2 Strict Charged M4 Validation](docs/validation_report_m11_2_pcff_charged_m4.md), [M11.3 M5 Chemistry-Scope Expansion](docs/validation_report_m11_3_pcff_charged_m5.md), [M11.4 M2 Broader Dense Charged Parity](docs/validation_report_m11_4_pcff_charged_m2_broad.md), [M11.5 M2 Ambient 1 Bar Root-Cause Note](docs/validation_report_m11_5_pcff_charged_m2_1bar_root_cause.md), and [M11.6 M2 Staged 1 Bar Protocol](docs/validation_report_m11_6_pcff_charged_m2_staged_1bar_protocol.md).
+The baseline implementation boundary is documented in [Current Status Note](../current_status_note.md). The explicit charged dense-box subset expansion is documented in [M11.1 Charged Subset Expansion](../validation_report_m11_1_pcff_charged_subset.md), [M11.2 Strict Charged M4 Validation](../validation_report_m11_2_pcff_charged_m4.md), [M11.3 M5 Chemistry-Scope Expansion](../validation_report_m11_3_pcff_charged_m5.md), [M11.4 M2 Broader Dense Charged Parity](../validation_report_m11_4_pcff_charged_m2_broad.md), [M11.5 M2 Ambient 1 Bar Root-Cause Note](../validation_report_m11_5_pcff_charged_m2_1bar_root_cause.md), and [M11.6 M2 Staged 1 Bar Protocol](../validation_report_m11_6_pcff_charged_m2_staged_1bar_protocol.md).
 
 Current evidence supports this present-tense claim:
 
@@ -15,7 +18,7 @@ Current evidence supports this present-tense claim:
 
 ## Latest PolyGen Exact r-RESPA Screening
 
-The latest GROMACS-only PolyGen exact r-RESPA CPU/GPU full-run check is documented in [PolyGen CPU/GPU Transport Screening, 2026-05-10](docs/polygen_cpu_gpu_transport_screening_20260510.md).
+The latest GROMACS-only PolyGen exact r-RESPA CPU/GPU full-run check is documented in [PolyGen CPU/GPU Transport Screening, 2026-05-10](../polygen_cpu_gpu_transport_screening_20260510.md).
 
 Current local evidence:
 
@@ -28,27 +31,27 @@ Current local evidence:
 This screening does not change the broader claim boundary: charged transport readiness and LAMMPS-vs-GROMACS charged transport parity are still not claimed.
 
 ## Quick Start
-1.  **Scope First:** Read the [Current Status Note](docs/current_status_note.md) before using the emitter or workflow templates.
+1.  **Scope First:** Read the [Current Status Note](../current_status_note.md) before using the emitter or workflow templates.
 2.  **Topology:** Use the PCFF emitter only within the supported chemistry scope documented there.
-3.  **Workflow References:** Use the [Neutral Workflow Template](docs/m10_5_neutral_workflow_template.md) as an operational example, and treat the [Charged Workflow Template](docs/m10_5_charged_workflow_template.md) as a diagnostic-only reference, not as a readiness guarantee.
-4.  **Status / Validation:** Start with the [Current Status Note](docs/current_status_note.md) for the default support boundary, then review [M11.1 Charged Subset Expansion](docs/validation_report_m11_1_pcff_charged_subset.md), [M11.2 Strict Charged M4 Validation](docs/validation_report_m11_2_pcff_charged_m4.md), [M11.3 M5 Chemistry-Scope Expansion](docs/validation_report_m11_3_pcff_charged_m5.md), [M11.4 M2 Broader Dense Charged Parity](docs/validation_report_m11_4_pcff_charged_m2_broad.md), [M11.5 M2 Ambient 1 Bar Root-Cause Note](docs/validation_report_m11_5_pcff_charged_m2_1bar_root_cause.md), and [M11.6 M2 Staged 1 Bar Protocol](docs/validation_report_m11_6_pcff_charged_m2_staged_1bar_protocol.md) for explicit expansions and unresolved ambient diagnostics.
+3.  **Workflow References:** Use the [Neutral Workflow Template](../m10_5_neutral_workflow_template.md) as an operational example, and treat the [Charged Workflow Template](../m10_5_charged_workflow_template.md) as a diagnostic-only reference, not as a readiness guarantee.
+4.  **Status / Validation:** Start with the [Current Status Note](../current_status_note.md) for the default support boundary, then review [M11.1 Charged Subset Expansion](../validation_report_m11_1_pcff_charged_subset.md), [M11.2 Strict Charged M4 Validation](../validation_report_m11_2_pcff_charged_m4.md), [M11.3 M5 Chemistry-Scope Expansion](../validation_report_m11_3_pcff_charged_m5.md), [M11.4 M2 Broader Dense Charged Parity](../validation_report_m11_4_pcff_charged_m2_broad.md), [M11.5 M2 Ambient 1 Bar Root-Cause Note](../validation_report_m11_5_pcff_charged_m2_1bar_root_cause.md), and [M11.6 M2 Staged 1 Bar Protocol](../validation_report_m11_6_pcff_charged_m2_staged_1bar_protocol.md) for explicit expansions and unresolved ambient diagnostics.
 
 ## Key Documentation
-- [Current Status Note](docs/current_status_note.md)
-- [Current Active Issues](docs/current_active_issues.md)
-- [Markdown Issue Audit, 2026-05-11](docs/markdown_issue_audit_20260511.md)
-- [PolyGen CPU/GPU Transport Screening, 2026-05-10](docs/polygen_cpu_gpu_transport_screening_20260510.md)
-- [Exact r-RESPA Kernel Optimization Handoff](docs/exact_respa_kernel_optimization_handoff_20260510.md)
-- [M11.1 Charged Subset Expansion](docs/validation_report_m11_1_pcff_charged_subset.md)
-- [M11.2 Strict Charged M4 Validation](docs/validation_report_m11_2_pcff_charged_m4.md)
-- [M11.3 M5 Chemistry-Scope Expansion](docs/validation_report_m11_3_pcff_charged_m5.md)
-- [M11.4 M2 Broader Dense Charged Parity](docs/validation_report_m11_4_pcff_charged_m2_broad.md)
-- [M11.5 M2 Ambient 1 Bar Root-Cause Note](docs/validation_report_m11_5_pcff_charged_m2_1bar_root_cause.md)
-- [M11.6 M2 Staged 1 Bar Protocol](docs/validation_report_m11_6_pcff_charged_m2_staged_1bar_protocol.md)
-- [TP1 Charged Long-Equilibration Recovery](docs/validation_report_tp1.md)
-- [Machine-Readable Support Matrix](tests/reference_results/pcff_ion_narrow_claim/support_matrix.json)
-- [Known Limitations](docs/known_limitations.md)
-- [Troubleshooting Guide](docs/m10_5_troubleshooting.md)
+- [Current Status Note](../current_status_note.md)
+- [Current Active Issues](../current_active_issues.md)
+- [Markdown Issue Audit, 2026-05-11](../markdown_issue_audit_20260511.md)
+- [PolyGen CPU/GPU Transport Screening, 2026-05-10](../polygen_cpu_gpu_transport_screening_20260510.md)
+- [Exact r-RESPA Kernel Optimization Handoff](../exact_respa_kernel_optimization_handoff_20260510.md)
+- [M11.1 Charged Subset Expansion](../validation_report_m11_1_pcff_charged_subset.md)
+- [M11.2 Strict Charged M4 Validation](../validation_report_m11_2_pcff_charged_m4.md)
+- [M11.3 M5 Chemistry-Scope Expansion](../validation_report_m11_3_pcff_charged_m5.md)
+- [M11.4 M2 Broader Dense Charged Parity](../validation_report_m11_4_pcff_charged_m2_broad.md)
+- [M11.5 M2 Ambient 1 Bar Root-Cause Note](../validation_report_m11_5_pcff_charged_m2_1bar_root_cause.md)
+- [M11.6 M2 Staged 1 Bar Protocol](../validation_report_m11_6_pcff_charged_m2_staged_1bar_protocol.md)
+- [TP1 Charged Long-Equilibration Recovery](../validation_report_tp1.md)
+- [Machine-Readable Support Matrix](../../tests/reference_results/pcff_ion_narrow_claim/support_matrix.json)
+- [Known Limitations](../known_limitations.md)
+- [Troubleshooting Guide](../m10_5_troubleshooting.md)
 
 ## License
 Distributed under the LGPL v2.1. See `COPYING` for details.

@@ -1,13 +1,15 @@
-GROMACS-PCFF Bridge
-===================
+GROMACS_PCFF
+============
 
-This repository is a derived GROMACS fork for the bounded PCFF/Class2 bridge
-described in README.md and docs/current_status_note.md.
+This repository is a fork of GROMACS that adds support for the polymer
+consistent force field (PCFF) and other LAMMPS Class2 force fields.
+It is not the official GROMACS distribution.
 
-It is not the official GROMACS distribution. For upstream GROMACS installation,
-licensing, citation, and support information, see the upstream project at
-https://www.gromacs.org and the files COPYING and CITATION.cff in this tree.
+Start with README.md. It describes installation, conversion of LAMMPS models,
+simulation settings, supported inputs, and known limitations.
 
-For this fork, start with README.md. It gives the current supported scope,
-explicit non-claims, validation reports, and known limitations for the PCFF
-bridge.
+The development record of the PCFF bridge, including earlier validation
+reports, is kept in docs/history/ and in the other files under docs/.
+
+For upstream GROMACS documentation, licensing, and support, see
+https://www.gromacs.org and the file COPYING.

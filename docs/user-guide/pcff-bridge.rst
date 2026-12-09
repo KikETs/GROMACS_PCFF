@@ -11,7 +11,9 @@ Current source of truth
 
 Before using or citing the bridge, check these files from the repository root:
 
-* ``README.md`` for the public scope statement.
+* ``README.md`` for installation, usage, supported inputs, and limitations.
+* ``docs/history/README_development_20260908.md`` for the development record
+  and earlier scope statements.
 * ``docs/current_status_note.md`` for the current claim boundary.
 * ``docs/current_active_issues.md`` for unresolved work.
 * ``tests/reference_results/pcff_ion_narrow_claim/support_matrix.json`` for the
